@@ -4,7 +4,7 @@ window.ITEMS = [
   {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "حبيب مين أمي", "img": "media/m2-q.jpg", "reveal": "media/m2-a.jpg", "hint": "راجل بنظارة في فيديو مشهور"},
   {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "نوقطه", "img": "media/m3-q.jpg", "reveal": "media/m3-a.jpg", "hint": "ستيكر على وش راجل بيضحك"},
   {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "ما بلاش تمثيل", "img": "media/m4-q.jpg", "reveal": "media/m4-a.jpg", "hint": "مطرب عالمي، والكابشن بيقول بلاش تمثيل"},
-  {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "مشهد أبيض وأسود", "img": "media/m5-q.jpg", "reveal": "media/m5-a.jpg", "hint": "مشهد من فيلم قديم، من غير كابشن"},
+  {"cat": "ميم", "prompt": "مين ده؟", "answer": "علي ربيع", "img": "media/m5-q.jpg", "reveal": "media/m5-a.jpg", "hint": "ممثل مصري في مشهد أبيض وأسود"},
   {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "والله العظيم ياجدع هنعمل ايه", "img": "media/m6-q.jpg", "reveal": "media/m6-poster.jpg", "hint": "فيديو ٧ ثواني من ميم تمبلت مصري", "video": {"id": "gMVSFIVQoWo", "start": 0, "end": 7}},
   {"cat": "ميم", "prompt": "إيه الميم ده؟", "answer": "دة انت حد بطييييء", "img": "media/m7-q.jpg", "reveal": "media/m7-poster.jpg", "hint": "من عمر و سلمى ٢، من الدقيقة ١:٣٤", "video": {"id": "5mhVAAFmle8", "start": 94, "end": 100}},
   {"cat": "جملة", "prompt": "نسوان يا...", "answer": "فتحي", "src": "فيلم من أجل زيكو"},
