@@ -9,34 +9,77 @@ const num = n => (+n === 0 ? '0' : String(n).replace(/\d/g, d => AR[+d]));
 
 /* ---------- مطابقة الإجابة المصرية ---------- */
 const TASH = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
-function normAr(v) {
+/* نورملايز مصري: همزات، تاء مربوطة، ألف مقصورة، تشكيل، تطويل، مسافات، وحروف مكررة */
+function normSp(v) {
   return String(v == null ? '' : v)
     .replace(TASH, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
     .replace(/ؤ/g, 'و')
-    .replace(/ئ/g, 'ي')
+    .replace(/[ئء]/g, 'ي')
     .replace(/[^\u0621-\u064Aa-zA-Z0-9\s]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/\s+/g, ' ').trim();
 }
+const squash = s => s.replace(/(.)\1+/g, '$1');
+const normAr = v => squash(normSp(v).replace(/\s+/g, ''));
 const stripAl = t => t.replace(/(^|\s)ال/g, '$1');
-const looseAr = t => t.replace(/[اوي\s]/g, '');
+function wordsAr(v) { return normSp(v).split(' ').filter(Boolean).map(w => squash(stripAl(w))); }
+function lev(a, b) {
+  const m = a.length, n = b.length;
+  if (!m) return n;
+  if (!n) return m;
+  let prev = [], cur = [];
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  return prev[n];
+}
+/* صح لو: نفس الكلام بعد النورملايز، أو فرق إملائي بسيط، أو كتب جزء من كلمات الإجابة */
 function answerMatches(guess, target) {
+  const gW = wordsAr(guess), tW = wordsAr(target);
+  if (!gW.length || !tW.length) return false;
   const g = normAr(guess), t = normAr(target);
   if (!g || !t) return false;
   if (g === t) return true;
-  const g2 = stripAl(g), t2 = stripAl(t);
-  if (g2 === t2) return true;
-  const g3 = looseAr(g2), t3 = looseAr(t2);
-  if (g3.length >= 2 && g3 === t3 && Math.abs(g.length - t.length) <= 2) return true;
+  if (squash(stripAl(normSp(guess)).replace(/\s+/g, '')) === squash(stripAl(normSp(target)).replace(/\s+/g, ''))) return true;
+  // اختلاف إملائي بسيط: حرفين، أو ربع الطول في الإجابات الطويلة
+  const allowed = t.length >= 12 ? Math.floor(t.length * 0.25) : (t.length <= 4 ? 1 : 2);
+  if (lev(g, t) <= allowed) return true;
+  // كتب جزء من كلمات الإجابة (مثال: "حبيب امي" لـ "حبيب مين امي")
+  if (gW.length < tW.length) {
+    const used = [];
+    let all = true;
+    for (let k = 0; k < gW.length; k++) {
+      const w = gW[k];
+      let hit = -1;
+      for (let i = 0; i < tW.length; i++) {
+        if (used.indexOf(i) >= 0) continue;
+        if (tW[i] === w || (w.length >= 3 && lev(w, tW[i]) <= 1)) { hit = i; break; }
+      }
+      if (hit < 0) { all = false; break; }
+      used.push(hit);
+    }
+    if (all) {
+      const ratio = gW.length / tW.length;
+      let longest = tW[0];
+      for (let i = 1; i < tW.length; i++) if (tW[i].length > longest.length) longest = tW[i];
+      const hasKey = gW.some(w => w === longest || (w.length >= 3 && lev(w, longest) <= 1));
+      if (ratio >= 0.5 || hasKey) return true;
+    }
+  }
   return false;
 }
 const S = {
   cat: 'الكل', mode: null, deck: [], i: 0, score: 0, correct: 0, asked: 0,
   players: [], scores: [], turn: 0, round: 1, n: 4, seconds: 60,
-  team: 0, teams: [0, 0], nwHits: 0, nwSkips: 0, timer: null, left: 0, locked: false, wakeLock: null
+  team: 0, teams: [0, 0], nwHits: 0, nwSkips: 0, timer: null, left: 0, locked: false, wakeLock: null,
+  target: 10, judgeMode: 'fixed', judgeIdx: 0
 };
 
 function esc(s) {
@@ -158,9 +201,32 @@ function qCard(it, opts) {
     (opts.open ? ansbox(it, true) : '') + '</div></div>';
 }
 
+/* ---------- الفوز والنقط ---------- */
+function atTarget(scores) { for (let i = 0; i < scores.length; i++) if (scores[i] >= S.target) return i; return -1; }
+function scoreChips(names, scores) {
+  return '<div class="chips scores">' + names.map(function (p, i) {
+    const hot = scores[i] > 0 && scores[i] >= S.target - 2;
+    return '<span class="chip score' + (hot ? ' hot' : '') + '">' + esc(p) + '<b>' + num(scores[i]) + '</b></span>';
+  }).join('') + '</div>';
+}
+function renderWin(names, scores, i, againAct) {
+  confetti(80); sfx('win');
+  const rows = names.map(function (p, k) {
+    return '<div class="row' + (k === i ? ' win' : '') + '"><span>' + esc(p) + '</span><b>' + num(scores[k]) + '</b></div>';
+  }).join('');
+  screen(
+    topbar(backBtn(), pill('اللعبة خلصت')) +
+    '<h1>الكسبان: ' + esc(names[i]) + '</h1>' +
+    '<p class="lede">وصل ' + num(S.target) + ' نقط. عايز تلعب جولة تانية؟</p>' +
+    '<div class="board">' + rows + '</div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="' + againAct + '">جولة تانية</button></div>'
+  );
+}
+
 /* ---------- سينجل بائس ---------- */
 function startSingle() {
-  S.mode = 'single'; S.deck = deckFor(S.cat, 10); S.i = 0; S.score = 0;
+  S.mode = 'single'; S.deck = deckFor(S.cat, 999); S.i = 0; S.score = 0;
   if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
   renderSingle();
 }
@@ -168,7 +234,7 @@ function renderSingle() {
   if (S.i >= S.deck.length) return renderSingleEnd();
   const it = S.deck[S.i];
   screen(
-    topbar(backBtn(), pill('سؤال ' + num(S.i + 1) + ' من ' + num(S.deck.length))) +
+    topbar(backBtn(), pill('سؤال ' + num(S.i + 1))) +
     qCard(it) +
     (mediaBlock(it) ? '<div class="answer hidden" id="ans">' + mediaBlock(it) + '</div>' : '') +
     '<div class="actions" id="actbox">' +
@@ -176,8 +242,8 @@ function renderSingle() {
     '<button class="btn ghost sm" data-act="s-reveal" id="reveal">مش عارف، وريني الإجابة</button>' +
     '<div class="verdict" id="verdict"></div>' +
     '<button class="btn primary" data-act="s-next" id="nextbtn" style="display:none">السؤال اللي بعده</button>' +
-    '<div class="scorebar"><span class="lbl">عرفت لحد دلوقتي</span>' +
-    '<span class="val"><b id="score">' + S.score + '</b><i>من ' + S.deck.length + '</i></span></div></div>'
+    '<div class="scorebar"><span class="lbl">نقطتك</span>' +
+    '<span class="val"><b id="score">' + num(S.score) + '</b><i>من ' + num(S.target) + '</i></span></div></div>'
   );
   const inp = $('#guess');
   if (inp) {
@@ -200,48 +266,99 @@ function checkSingle(skip) {
     v.innerHTML = (ok ? 'صح ✔' : (skip ? 'الإجابة الصح:' : 'غلط ✘ — الإجابة الصح:')) +
       '<span class="ansv">' + esc(it.answer) + '</span>';
   }
-  const sc = $('#score'); if (sc) sc.textContent = S.score;
+  const sc = $('#score'); if (sc) sc.textContent = num(S.score);
   const gr = $('#guessrow'); if (gr) gr.style.display = 'none';
   const rv = $('#reveal'); if (rv) rv.style.display = 'none';
   const nb = $('#nextbtn'); if (nb) nb.style.display = 'block';
 }
 function renderSingleEnd() {
-  const pct = S.deck.length ? Math.round(S.score / S.deck.length * 100) : 0;
-  const line = pct >= 80 ? 'جامد، انت بتفهم في الإفيهات.' : pct >= 50 ? 'نص ونص. محتاج جولة تانية.' : 'الموضوع محتاج تدريب يا صاحبي.';
-  if (pct >= 80) { confetti(60); sfx('win'); } else { sfx('tap'); }
+  const got = S.score, left = S.target - got;
+  const line = got >= S.target - 2 ? 'قربت أوي، ناقصك ' + num(left) + ' نقط بس.' : 'محصلش نصيب المرة دي.';
+  sfx('tap');
   screen(
-    topbar(backBtn(), '') +
-    '<h1>خلصت الجولة</h1><p class="lede">' + esc(line) + '</p>' +
-    '<div class="board"><div class="row win"><span>عرفت</span><b>' + num(S.score) + ' من ' + num(S.deck.length) + '</b></div>' +
-    '<div class="row"><span>النسبة</span><b>' + num(pct) + '٪</b></div></div>' +
-    '<div class="btnrow" style="margin-top:6px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    topbar(backBtn(), pill('خلصت الكروت')) +
+    '<h1>خلصت الكروت</h1>' +
+    '<p class="lede">جبت ' + num(got) + ' من ' + num(S.target) + '. ' + esc(line) + '</p>' +
+    '<div class="board"><div class="row"><span>نقطك</span><b>' + num(got) + '</b></div>' +
+    '<div class="row"><span>الهدف</span><b>' + num(S.target) + '</b></div></div>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
+    '<button class="btn primary" data-act="s-again">جولة تانية</button></div>'
+  );
+}
+function renderSingleWin() {
+  confetti(80); sfx('win');
+  screen(
+    topbar(backBtn(), pill('اللعبة خلصت')) +
+    '<h1>وصلت ' + num(S.target) + ' نقط</h1>' +
+    '<p class="lede">جمعت ' + num(S.score) + ' نقط من ' + num(S.target) + '. عايز تلعب جولة تانية؟</p>' +
+    '<div class="btnrow" style="margin-top:10px"><button class="btn ghost" data-act="home">الرئيسية</button>' +
     '<button class="btn primary" data-act="s-again">جولة تانية</button></div>'
   );
 }
 
 /* ---------- الحكم نو فير ---------- */
 function startJudge() {
-  S.mode = 'judge'; S.deck = deckFor(S.cat, 999); S.i = 0; S.correct = 0; S.asked = 0;
-  if (!S.deck.length) { toast('مفيش أسئلة في القسم ده'); return; }
-  renderJudge();
+  S.mode = 'judge';
+  if (!pool(S.cat).length) { toast('مفيش أسئلة في القسم ده'); return; }
+  renderJudgeSetup();
 }
-function renderJudge() {
-  if (S.i >= S.deck.length) S.deck = S.deck.concat(deckFor(S.cat, 40));
-  const it = S.deck[S.i];
+function renderJudgeSetup() {
+  const rotate = S.judgeMode === 'rotate';
   screen(
-    topbar(backBtn(), pill('صح ' + num(S.correct) + ' من ' + num(S.asked), 'teal')) +
-    '<div class="meta"><span>اقرا السؤال بصوت عالي</span><b>سؤال ' + num(S.i + 1) + '</b></div>' +
-    qCard(it, { open: true }) +
-    mediaBlock(it) +
-    '<div class="btnrow"><button class="btn no" data-act="j-no">محدش عرف</button>' +
-    '<button class="btn ok" data-act="j-ok">حد عرف</button></div>' +
-    '<div class="meta"><span>الإجابة اللي فوق ليك انت بس.</span></div>'
+    topbar(backBtn(), pill(esc(S.cat))) +
+    '<h1>الحكم نو فير</h1>' +
+    '<p class="lede">الحكم بيقرا السؤال والإجابة بصوت عالي، وبيوزّع النقطة على اللي عرف. أول واحد يوصل ' + num(S.target) + ' نقط اللعبة تخلص.</p>' +
+    '<div class="setup"><span class="lbl">عدد اللاعبين</span><div class="stepper">' +
+    '<button data-act="p-minus" aria-label="أقل">−</button><span class="n">' + num(S.n) + '</span>' +
+    '<button data-act="p-plus" aria-label="أكتر">+</button></div></div>' +
+    '<div class="setup" style="margin-top:12px"><span class="lbl">الحكم</span><div class="seg">' +
+    '<button data-act="j-mode" data-mode="fixed" class="' + (rotate ? '' : 'on') + '">ثابت</button>' +
+    '<button data-act="j-mode" data-mode="rotate" class="' + (rotate ? 'on' : '') + '">بيتغير</button>' +
+    '</div></div>' +
+    '<div class="meta" style="margin-top:10px"><span>' + (rotate
+      ? 'كل دور واحد من اللاعبين يبقى الحكم ويشرح السؤال، وبعدها الحكم يتغيّر للي بعده.'
+      : 'حكم واحد طول اللعبة، مش بيلعب معاكم. هو اللي بيقرا ويوزّع النقط.') + '</span></div>' +
+    '<button class="btn primary" data-act="j-go" style="margin-top:6px">يلا نبدأ</button>'
   );
 }
-function judgeAnswer(ok) {
-  S.asked++;
-  if (ok) { S.correct++; sfx('correct'); } else { sfx('wrong'); }
-  S.i++; renderJudge();
+function judgeStart() {
+  S.players = []; for (let i = 0; i < S.n; i++) S.players.push('لاعب ' + num(i + 1));
+  S.scores = S.players.map(function () { return 0; });
+  S.judgeIdx = 0; S.i = 0;
+  S.deck = deckFor(S.cat, 999);
+  renderJudgeTurn();
+}
+function renderJudgeTurn() {
+  if (S.i >= S.deck.length) S.deck = S.deck.concat(deckFor(S.cat, 60));
+  const it = S.deck[S.i];
+  const rotate = S.judgeMode === 'rotate';
+  const btns = S.players.map(function (p, i) {
+    if (rotate && i === S.judgeIdx) return '';
+    return '<button class="btn wk" data-act="j-give" data-i="' + i + '">' + esc(p) + '</button>';
+  }).join('');
+  screen(
+    topbar(backBtn(), pill(rotate ? ('الحكم: ' + S.players[S.judgeIdx]) : 'حكم ثابت', 'red')) +
+    scoreChips(S.players, S.scores) +
+    '<div class="meta"><span>اقرا السؤال والإجابة بصوت عالي</span><b>سؤال ' + num(S.i + 1) + '</b></div>' +
+    qCard(it, { open: true }) +
+    mediaBlock(it) +
+    '<div class="whoknew"><div class="wk-h">مين اللي عرف؟</div>' +
+    '<div class="wk-grid">' + btns + '</div>' +
+    '<button class="btn ghost wk-none" data-act="j-skip">محدش عرف</button></div>'
+  );
+}
+function judgeGive(i) {
+  if (!(i >= 0 && i < S.scores.length)) return;
+  S.scores[i] += 1; sfx('correct'); buzz(18);
+  const w = atTarget(S.scores);
+  if (w >= 0) return renderWin(S.players, S.scores, w, 'j-again');
+  judgeNext();
+}
+function judgeSkip() { sfx('wrong'); judgeNext(); }
+function judgeNext() {
+  S.i++;
+  if (S.judgeMode === 'rotate' && S.players.length) S.judgeIdx = (S.judgeIdx + 1) % S.players.length;
+  renderJudgeTurn();
 }
 
 /* ---------- عالمكشوف (الموبايل بيلف) ---------- */
@@ -316,6 +433,8 @@ function scratchDone() { openWhoKnew(); }
 function passPick(i) {
   if (i >= 0 && i < S.scores.length) { S.scores[i] += 1; sfx('correct'); buzz(18); }
   else { sfx('wrong'); }
+  const w = atTarget(S.scores);
+  if (w >= 0) return renderWin(S.players, S.scores, w, 'p-again');
   nextTurn();
 }
 function mountScratch() {
@@ -525,13 +644,16 @@ function onClick(e) {
 
     case 's-reveal': checkSingle(true); return;
     case 's-check': checkSingle(false); return;
-    case 's-next': S.i++; renderSingle(); return;
+    case 's-next': if (S.score >= S.target) { renderSingleWin(); return; } S.i++; renderSingle(); return;
     case 's-no': S.i++; sfx('wrong'); renderSingle(); return;
     case 's-ok': S.i++; S.score++; sfx('correct'); renderSingle(); return;
     case 's-again': startSingle(); return;
 
-    case 'j-ok': judgeAnswer(true); return;
-    case 'j-no': judgeAnswer(false); return;
+    case 'j-mode': S.judgeMode = el.dataset.mode; sfx('tap'); renderJudgeSetup(); return;
+    case 'j-go': sfx('open'); judgeStart(); return;
+    case 'j-give': judgeGive(parseInt(el.dataset.i, 10)); return;
+    case 'j-skip': judgeSkip(); return;
+    case 'j-again': judgeStart(); return;
 
     case 'p-minus': if (S.n > 2) { S.n--; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
     case 'p-plus': if (S.n < 12) { S.n++; el.parentNode.querySelector('.n').textContent = num(S.n); sfx('tap'); } return;
@@ -542,7 +664,7 @@ function onClick(e) {
     case 'p-none': passPick(-1); return;
     case 'p-nextround': S.round++; renderHandoff(); return;
     case 'p-final': renderBoard(true); return;
-    case 'p-again': renderPassSetup(); return;
+    case 'p-again': passStart(); return;
 
     case 'nw-minus': if (S.seconds > 30) { S.seconds -= 15; el.parentNode.querySelector('.n').textContent = num(S.seconds); sfx('tap'); } return;
     case 'nw-plus': if (S.seconds < 180) { S.seconds += 15; el.parentNode.querySelector('.n').textContent = num(S.seconds); sfx('tap'); } return;
