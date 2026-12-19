@@ -275,3 +275,5 @@ h1{font-family:Baloo;font-size:38px;line-height:1.42;margin:6px 0 0;padding-top:
 @media (max-height:760px){.qcard .shot img{max-height:24vh}.answer .shot.big img{max-height:26vh}
   .qcard .prompt{font-size:22px}.ansbox.big .val{font-size:26px}.answer .val{font-size:26px}
   .scratch .under .val{font-size:26px}}
+.musicbtn{position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:40;min-height:44px;padding:8px 18px;border-radius:999px;border:3px solid var(--ink);background:var(--red);color:var(--paper2);font-family:Cairo,system-ui,sans-serif;font-size:14px;font-weight:900;cursor:pointer;box-shadow:4px 4px 0 rgba(20,32,31,.22)}
+.musicbtn:active{transform:translateX(-50%) translate(2px,2px);box-shadow:2px 2px 0 rgba(20,32,31,.22)}

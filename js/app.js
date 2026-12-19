@@ -134,7 +134,7 @@ function pill(txt, cls) { return '<span class="pill' + (cls ? ' ' + cls : '') + 
 function topbar(right, left) { return '<div class="topbar"><div>' + (right || brand()) + '</div><div>' + (left || '') + '</div></div>'; }
 
 /* ---------- موسيقى المنيو: بتشتغل في الرئيسية بس، وبتقف أول ما اللعبة تبدأ ---------- */
-const MENU_SRC = ''; /* يتحط media/menu.mp3 لما ملف الأغنية ييجي */
+const MENU_SRC = 'media/menu.mp3';
 const MENU = { el: null, playing: false };
 let ON_HOME = false;
 function menuEl() {
@@ -144,14 +144,23 @@ function menuEl() {
   }
   return MENU.el;
 }
-function menuOn() {
+function menuOn(force) {
   if (!MENU_SRC || !ON_HOME || MENU.playing) return;
-  if (window.SFX && window.SFX.isMuted()) return;
+  if (window.SFX && window.SFX.isMuted()) { if (force) window.SFX.setMuted(false); else return; }
   MENU.playing = true;
+  const chip = document.querySelector('.musicbtn'); if (chip) chip.remove();
   try {
     const pr = menuEl().play();
-    if (pr && pr.catch) pr.catch(function () { MENU.playing = false; });
-  } catch (e) { MENU.playing = false; }
+    if (pr && pr.catch) pr.catch(function () { MENU.playing = false; musicChip(); });
+  } catch (e) { MENU.playing = false; musicChip(); }
+}
+function musicChip() {
+  if (!MENU_SRC || !ON_HOME || MENU.playing || window.SFX && window.SFX.isMuted()) return;
+  if (document.querySelector('.musicbtn')) return;
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'musicbtn'; b.setAttribute('data-act', 'music');
+  b.textContent = '🎵 شغّل الموسيقى';
+  document.body.appendChild(b);
 }
 function menuOff() {
   MENU.playing = false;
@@ -163,7 +172,7 @@ function screen(html, home) {
   ON_HOME = !!home;
   app.innerHTML = soundBtn() + '<div class="screen">' + html + '</div>';
   window.scrollTo(0, 0);
-  if (home) menuOn(); else menuOff();
+  if (home) { menuOn(); setTimeout(musicChip, 500); } else menuOff();
 }
 function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 
@@ -660,6 +669,7 @@ function onClick(e) {
   const act = el.dataset.act;
   switch (act) {
     case 'sound': toggleSound(); return;
+    case 'music': menuOn(true); sfx('tap'); return;
     case 'home': goHome(); return;
     case 'cat': S.cat = el.dataset.cat; renderHome(); sfx('tap'); return;
     case 'mode': {
