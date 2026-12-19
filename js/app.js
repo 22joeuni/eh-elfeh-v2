@@ -132,9 +132,38 @@ function brand() { return '<div class="brand">ايه <em>الإفيه</em></div>
 function backBtn() { return '<button class="back" data-act="home">‹ الرئيسية</button>'; }
 function pill(txt, cls) { return '<span class="pill' + (cls ? ' ' + cls : '') + '">' + txt + '</span>'; }
 function topbar(right, left) { return '<div class="topbar"><div>' + (right || brand()) + '</div><div>' + (left || '') + '</div></div>'; }
-function screen(html) {
+
+/* ---------- موسيقى المنيو: بتشتغل في الرئيسية بس، وبتقف أول ما اللعبة تبدأ ---------- */
+const MENU_SRC = ''; /* يتحط media/menu.mp3 لما ملف الأغنية ييجي */
+const MENU = { el: null, playing: false };
+let ON_HOME = false;
+function menuEl() {
+  if (!MENU.el) {
+    MENU.el = new Audio(MENU_SRC);
+    MENU.el.loop = true; MENU.el.volume = 0.45; MENU.el.preload = 'none';
+  }
+  return MENU.el;
+}
+function menuOn() {
+  if (!MENU_SRC || !ON_HOME || MENU.playing) return;
+  if (window.SFX && window.SFX.isMuted()) return;
+  MENU.playing = true;
+  try {
+    const pr = menuEl().play();
+    if (pr && pr.catch) pr.catch(function () { MENU.playing = false; });
+  } catch (e) { MENU.playing = false; }
+}
+function menuOff() {
+  MENU.playing = false;
+  if (!MENU.el) return;
+  try { MENU.el.pause(); MENU.el.currentTime = 0; } catch (e) {}
+}
+
+function screen(html, home) {
+  ON_HOME = !!home;
   app.innerHTML = soundBtn() + '<div class="screen">' + html + '</div>';
   window.scrollTo(0, 0);
+  if (home) menuOn(); else menuOff();
 }
 function bump(el) { if (!el) return; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 
@@ -186,7 +215,8 @@ function renderHome() {
     '<div class="hero"><h1>امسح. اكشف.<br>واضحك.</h1><div class="sub">' + num(ALL.length) + ' سؤال مصري في أربع ألعاب</div></div>' +
     '<div class="chips">' + chips + '</div>' +
     '<div class="modes">' + cards + '</div>' +
-    '<p class="foot">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">نسخة v0.2</span></p>'
+    '<p class="foot">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">نسخة v0.2</span></p>',
+    true
   );
 }
 
@@ -608,6 +638,7 @@ function toggleSound() {
   window.SFX.setMuted(!window.SFX.isMuted());
   const b = $('#sndbtn'), now = window.SFX.isMuted();
   if (b) { b.textContent = now ? 'صامت' : 'صوت'; b.setAttribute('aria-label', now ? 'شغّل الصوت' : 'اقفل الصوت'); }
+  if (now) menuOff(); else if (ON_HOME) menuOn();
 }
 function playVideo(el) {
   const id = el.dataset.id, st = +el.dataset.start || 0, en = +el.dataset.end || 0;
@@ -698,6 +729,7 @@ function boot() {
   document.addEventListener('click', onClick);
   document.addEventListener('pointerdown', function once() {
     if (window.SFX) window.SFX.unlock();
+    if (ON_HOME) menuOn();
     document.removeEventListener('pointerdown', once);
   });
   const sp = document.getElementById('splash');
