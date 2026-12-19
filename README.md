@@ -15,3 +15,9 @@
 
 ## البناء
 `data/items.jsonl` → `js/content.js` (أو انسخ العناصر يدويًا). ارفع على `main`، ورقّم `?v=` في `index.html` واسم الكاش في `sw.js` كل مرة.
+
+## الداتا بقت من سوبابيز
+- الكروت بقت بتتقري من مشروع سوبابيز `eh-elfeh` (`https://pafrvbjcejxhthtafgsy.supabase.co`) عن طريق `js/remote.js`.
+- لو سوبابيز مش متاح أو رجّع صفر كروت، اللعبة بتكمل بكروت `js/content.js` زي الأول (أوفلاين شغال).
+- لوحة الأدمن: https://22joeuni.github.io/eh-elfeh-admin/ — أي كارت بيتضاف هناك بيظهر هنا.
+- الإجابات الزيادة (`extra_answers`) بتتقبل في وضع السينجل.

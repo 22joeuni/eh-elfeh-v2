@@ -2,8 +2,8 @@
 /* ايه الإفيه - تطبيق صفحة واحدة */
 const $ = (s, el) => (el || document).querySelector(s);
 const app = document.getElementById('app');
-const ALL = (window.ITEMS || []).slice();
-const CATS = ['الكل', 'ميم', 'مثل', 'جملة'];
+let ALL = (window.ITEMS || []).slice();
+let CATS = ['الكل', 'ميم', 'مثل', 'جملة'];
 const AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
 const num = n => (+n === 0 ? '0' : String(n).replace(/\d/g, d => AR[+d]));
 
@@ -256,7 +256,7 @@ function checkSingle(skip) {
   const inp = $('#guess');
   const guess = inp ? inp.value : '';
   if (!skip && !guess.trim()) { toast('اكتب إجابتك الأول'); if (inp) inp.focus(); return; }
-  const ok = skip ? false : answerMatches(guess, it.answer);
+  const ok = skip ? false : (answerMatches(guess, it.answer) || (it.extras || []).some(function (x) { return answerMatches(guess, x); }));
   if (ok) { S.score++; sfx('correct'); buzz(16); } else { sfx('wrong'); }
   const a = $('#ans'); if (a) { a.classList.remove('hidden'); a.classList.add('revealed'); }
   const qc = $('.qcard'); if (qc) qc.classList.add('revealed');
@@ -684,6 +684,17 @@ function onClick(e) {
 /* ---------- البداية ---------- */
 function boot() {
   renderHome();
+  /* الكروت بتيجي من سوبابيز؛ لو النت وقع أو مفيش داتا، اللعبة بتكمل بالكروت المحفوظة */
+  if (window.ITEMS_READY) {
+    window.ITEMS_READY.then(function (items) {
+      if (!items || !items.length) return;
+      ALL = items.slice();
+      var extra = [];
+      ALL.forEach(function (x) { if (x.cat && extra.indexOf(x.cat) < 0) extra.push(x.cat); });
+      CATS = ['الكل'].concat(extra.filter(function (c) { return c !== 'الكل'; }));
+      if (!S.mode && !S.deck.length) renderHome();
+    }).catch(function () {});
+  }
   document.addEventListener('click', onClick);
   document.addEventListener('pointerdown', function once() {
     if (window.SFX) window.SFX.unlock();
