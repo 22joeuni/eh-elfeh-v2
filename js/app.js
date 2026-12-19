@@ -186,7 +186,7 @@ function renderHome() {
     '<div class="hero"><h1>امسح. اكشف.<br>واضحك.</h1><div class="sub">' + num(ALL.length) + ' سؤال مصري في أربع ألعاب</div></div>' +
     '<div class="chips">' + chips + '</div>' +
     '<div class="modes">' + cards + '</div>' +
-    '<p class="foot">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.</p>'
+    '<p class="foot">أمثال وجمل وميمز. شغالة أوفلاين وبتتثبّت على الشاشة.<span class="ver">نسخة v0.2</span></p>'
   );
 }
 

@@ -1,4 +1,4 @@
-const CACHE = 'eh-elfeh-v2-c3';
+const CACHE = 'eh-elfeh-v0.2-c1';
 const ASSETS = ['./', 'index.html', 'css/app.css', 'js/app.js', 'js/content.js', 'js/sound.js', 'manifest.webmanifest',
   'fonts/baloo-ar.woff2', 'fonts/cairo-ar.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png',
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.indexOf('eh-elfeh-v2-') === 0 && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => (k.indexOf('eh-elfeh-v0.2-') === 0 || k.indexOf('eh-elfeh-v2-') === 0) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
 /* الشبكة الأول، والكاش لو مفيش نت: التحديثات توصل فورًا واللعبة تفضل شغالة أوفلاين */
 self.addEventListener('fetch', e => {
